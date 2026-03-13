@@ -1,0 +1,114 @@
+// Gemini Studio — Client (Frontend) Architecture
+// Render: dot -Tpng 02_client_architecture.dot -o 02_client_architecture.png
+
+digraph ClientArchitecture {
+    rankdir=TB;
+    fontname="Helvetica";
+    node [fontname="Helvetica", fontsize=10];
+    edge [fontname="Helvetica", fontsize=8];
+    bgcolor="white";
+    label="Client Architecture — Next.js 16 + React 19 + TypeScript";
+    labelloc=t;
+    fontsize=16;
+
+    // ── Layout ──
+    subgraph cluster_layout {
+        label="Root Layout (layout.tsx)";
+        style=filled;
+        fillcolor="#F4F6F7";
+        color="#7F8C8D";
+        fontsize=12;
+
+        sidebar [label="Sidebar\nsidebar.tsx\n\n- Navigation (4 modes)\n- Session History\n- Clear History\n- Polls localStorage 3s", shape=box, style="rounded,filled", fillcolor="#D5F5E3", width=2.5];
+
+        subgraph cluster_main {
+            label="Main Content Area";
+            style=filled;
+            fillcolor="#EBF5FB";
+            color="#3498DB";
+
+            statusbar [label="StatusBar\nstatus-bar.tsx\n\n- Connection dot\n- Mode label\n- Session ID\n- Mic/Screen/Gen badges", shape=box, style="rounded,filled", fillcolor="#AED6F1", width=2.5];
+
+            subgraph cluster_pages {
+                label="Pages (Route-based)";
+                style=filled;
+                fillcolor="#D6EAF8";
+                color="#5DADE2";
+
+                chat [label="/chat\n\n- Text input (Enter to send)\n- Image upload (multi)\n- Image preview strip\n- Message bubbles\n- Streaming cursor\n- Auto-scroll", shape=box, style="rounded,filled", fillcolor="#85C1E9", width=2.2];
+
+                screen [label="/screen-share\n\n- One-click start\n- Mic toggle\n- Text input overlay\n- Speech transcription\n- Audio playback\n- Connecting state\n- Interrupt display", shape=box, style="rounded,filled", fillcolor="#BB8FCE", width=2.2];
+
+                audio [label="/audio-generation\n\n- Text area (8 rows)\n- Voice selector (5)\n- Generate + spinner\n- Audio player\n- WAV download\n- History list", shape=box, style="rounded,filled", fillcolor="#F0B27A", width=2.2];
+
+                tools [label="/external-tools\n\n- Query input\n- Tool call chain\n- Args + Results\n- Tools side panel\n- Grounding sources", shape=box, style="rounded,filled", fillcolor="#82E0AA", width=2.2];
+            }
+        }
+    }
+
+    // ── Hooks Layer ──
+    subgraph cluster_hooks {
+        label="Custom Hooks";
+        style=filled;
+        fillcolor="#FEF9E7";
+        color="#F39C12";
+        fontsize=12;
+
+        ws_hook [label="useGeminiWebSocket(mode)\n\nState:\n- isConnected, sessionId\n- messages[], currentGeminiText\n- isGeminiSpeaking\n- toolCalls[], toolsInfo[]\n- ttsStatus, ttsWav, voices[]\n\nMethods:\n- connect() / disconnect()\n- sendText(text, images?)\n- sendAudio(base64)\n- sendImage(base64, mime)\n- sendTTSRequest(text, voice)\n- playAudioQueue()", shape=box, style="rounded,filled", fillcolor="#F9E79F", width=3.5];
+
+        audio_hook [label="useAudioRecorder(callback)\n\n- getUserMedia()\n- ScriptProcessor 4096\n- Downsample → 16kHz\n- Float32 → Int16 → Base64\n- Echo cancel + Noise suppress", shape=box, style="rounded,filled", fillcolor="#F5B7B1", width=2.5];
+
+        screen_hook [label="useScreenShare(callback, fps)\n\n- getDisplayMedia()\n- Canvas capture @ fps\n- Scale max 1024px\n- JPEG quality 0.7\n- Base64 output", shape=box, style="rounded,filled", fillcolor="#D2B4DE", width=2.5];
+    }
+
+    // ── Utility Layer ──
+    subgraph cluster_utils {
+        label="Utilities (lib/)";
+        style=filled;
+        fillcolor="#FDEDEC";
+        color="#E74C3C";
+        fontsize=12;
+
+        session_lib [label="sessionHistory.ts\n\n- getSessionHistory()\n- saveSession(record)\n- clearSessionHistory()\n- Max 20 records\n- Key: gemini_session_history", shape=box, style="rounded,filled", fillcolor="#FADBD8", width=2.5];
+
+        logger_lib [label="logger.ts\n\n- createLogger(module)\n- debug/info/warn/error\n- Ring buffer (500 max)\n- Color console output", shape=box, style="rounded,filled", fillcolor="#FADBD8", width=2.5];
+    }
+
+    // ── Browser APIs ──
+    subgraph cluster_browser_api {
+        label="Browser APIs";
+        style=filled;
+        fillcolor="#E8F8F5";
+        color="#1ABC9C";
+        fontsize=12;
+
+        websocket_api [label="WebSocket\nws://localhost:9084", shape=ellipse, style=filled, fillcolor="#A3E4D7"];
+        web_audio [label="Web Audio API\nAudioContext 24kHz\nBufferSource playback", shape=ellipse, style=filled, fillcolor="#A3E4D7"];
+        get_user_media [label="getUserMedia()\nMicrophone access", shape=ellipse, style=filled, fillcolor="#A3E4D7"];
+        get_display_media [label="getDisplayMedia()\nScreen capture", shape=ellipse, style=filled, fillcolor="#A3E4D7"];
+        local_storage [label="localStorage\nSession persistence", shape=cylinder, style=filled, fillcolor="#D5F5E3"];
+    }
+
+    // ── Edges: Pages → Hooks ──
+    chat -> ws_hook [label="chat"];
+    screen -> ws_hook [label="screen_share"];
+    screen -> audio_hook;
+    screen -> screen_hook;
+    audio -> ws_hook [label="audio_gen"];
+    tools -> ws_hook [label="tools"];
+
+    // ── Edges: Pages → Components ──
+    chat -> statusbar [style=dashed, color="gray"];
+    screen -> statusbar [style=dashed, color="gray"];
+    audio -> statusbar [style=dashed, color="gray"];
+    tools -> statusbar [style=dashed, color="gray"];
+
+    // ── Edges: Hooks → APIs ──
+    ws_hook -> websocket_api [label="JSON messages", color="#E74C3C", penwidth=1.5];
+    ws_hook -> web_audio [label="PCM → Float32\n→ playback"];
+    ws_hook -> session_lib [label="save on close"];
+    audio_hook -> get_user_media;
+    screen_hook -> get_display_media;
+    session_lib -> local_storage;
+    sidebar -> session_lib [label="read history"];
+}

@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+backend/.env
+backend/logs/
+
+# Node
+node_modules/
+.next/
+
+# IDE / other
+.settings/
+.claude/
+.gemini/
+.env
+
+# Misc
+*.txt

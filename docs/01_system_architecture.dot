@@ -1,0 +1,158 @@
+// Gemini Studio — Full System Architecture
+// Render: dot -Tpng 01_system_architecture.dot -o 01_system_architecture.png
+
+digraph SystemArchitecture {
+    rankdir=TB;
+    fontname="Helvetica";
+    node [fontname="Helvetica", fontsize=11];
+    edge [fontname="Helvetica", fontsize=9];
+    bgcolor="white";
+    label="Gemini Studio — System Architecture";
+    labelloc=t;
+    fontsize=18;
+    style=bold;
+
+    // ── Subgraph: Browser ──
+    subgraph cluster_browser {
+        label="Browser (Client)";
+        style=filled;
+        fillcolor="#EBF5FB";
+        color="#2980B9";
+        fontsize=14;
+
+        subgraph cluster_pages {
+            label="Pages (Next.js App Router)";
+            style=filled;
+            fillcolor="#D6EAF8";
+            color="#5DADE2";
+
+            chat_page [label="Chat Page\n/chat", shape=box, style="rounded,filled", fillcolor="#AED6F1"];
+            screen_page [label="Screen Share Page\n/screen-share", shape=box, style="rounded,filled", fillcolor="#D2B4DE"];
+            audio_page [label="Audio Gen Page\n/audio-generation", shape=box, style="rounded,filled", fillcolor="#FAD7A0"];
+            tools_page [label="Tools Page\n/external-tools", shape=box, style="rounded,filled", fillcolor="#A9DFBF"];
+        }
+
+        subgraph cluster_hooks {
+            label="React Hooks";
+            style=filled;
+            fillcolor="#D6EAF8";
+            color="#5DADE2";
+
+            ws_hook [label="useGeminiWebSocket\n(Core Communication)", shape=box, style="rounded,filled", fillcolor="#F9E79F"];
+            audio_hook [label="useAudioRecorder\n(Mic Capture)", shape=box, style="rounded,filled", fillcolor="#F5B7B1"];
+            screen_hook [label="useScreenShare\n(Screen Capture)", shape=box, style="rounded,filled", fillcolor="#D2B4DE"];
+        }
+
+        subgraph cluster_components {
+            label="Shared Components";
+            style=filled;
+            fillcolor="#D6EAF8";
+            color="#5DADE2";
+
+            sidebar [label="Sidebar\n(Nav + History)", shape=box, style="rounded,filled", fillcolor="#D5F5E3"];
+            statusbar [label="Status Bar\n(Connection + Badges)", shape=box, style="rounded,filled", fillcolor="#D5F5E3"];
+        }
+
+        subgraph cluster_libs {
+            label="Utilities";
+            style=filled;
+            fillcolor="#D6EAF8";
+            color="#5DADE2";
+
+            session_hist [label="sessionHistory.ts\n(localStorage)", shape=box, style="rounded,filled", fillcolor="#FADBD8"];
+            logger_fe [label="logger.ts\n(Console + Buffer)", shape=box, style="rounded,filled", fillcolor="#FADBD8"];
+        }
+
+        web_audio [label="Web Audio API\n(24kHz Playback)", shape=ellipse, style=filled, fillcolor="#FDEBD0"];
+        media_stream [label="MediaStream API\n(Mic + Screen)", shape=ellipse, style=filled, fillcolor="#FDEBD0"];
+        local_storage [label="localStorage\n(Session Records)", shape=cylinder, style=filled, fillcolor="#E8DAEF"];
+    }
+
+    // ── Subgraph: Backend ──
+    subgraph cluster_backend {
+        label="Python Backend (asyncio)";
+        style=filled;
+        fillcolor="#FDEDEC";
+        color="#E74C3C";
+        fontsize=14;
+
+        ws_server [label="WebSocket Server\nwebsocket_server.py\n(Connection Router)", shape=box, style="rounded,filled", fillcolor="#F5B7B1"];
+
+        subgraph cluster_handlers {
+            label="Mode Handlers";
+            style=filled;
+            fillcolor="#FBEEE6";
+            color="#E67E22";
+
+            chat_handler [label="Chat Handler\nchat_handler.py\n(generate_content_stream)", shape=box, style="rounded,filled", fillcolor="#AED6F1"];
+            screen_handler [label="Screen Handler\nscreen_handler.py\n(Gemini Live API)", shape=box, style="rounded,filled", fillcolor="#D2B4DE"];
+            audio_handler [label="Audio Handler\naudio_handler.py\n(Gemini Live TTS)", shape=box, style="rounded,filled", fillcolor="#FAD7A0"];
+            tool_handler [label="Tool Handler\ntool_handler.py\n(Google Search)", shape=box, style="rounded,filled", fillcolor="#A9DFBF"];
+        }
+
+        config [label="config.py\n(genai.Client + Settings)", shape=box, style="rounded,filled", fillcolor="#FCF3CF"];
+        logger_be [label="logger.py\n(Console + File)", shape=box, style="rounded,filled", fillcolor="#FCF3CF"];
+        session_json [label="session_handles.json\n(Gemini Handles)", shape=cylinder, style=filled, fillcolor="#E8DAEF"];
+        log_file [label="logs/server.log\n(Rotating 30-day)", shape=note, style=filled, fillcolor="#E8DAEF"];
+    }
+
+    // ── Subgraph: Gemini API ──
+    subgraph cluster_gemini {
+        label="Google Gemini API";
+        style=filled;
+        fillcolor="#E8F8F5";
+        color="#1ABC9C";
+        fontsize=14;
+
+        gemini_chat [label="gemini-2.5-flash\n(Chat + Tools)", shape=box, style="rounded,filled", fillcolor="#A3E4D7"];
+        gemini_live [label="gemini-2.5-flash-\nnative-audio-preview\n(Live Audio/Video)", shape=box, style="rounded,filled", fillcolor="#A3E4D7"];
+        google_search [label="Google Search\nGrounding", shape=box, style="rounded,filled", fillcolor="#A3E4D7"];
+    }
+
+    // ── Edges: Pages → Hooks ──
+    chat_page -> ws_hook [label="mode=chat"];
+    screen_page -> ws_hook [label="mode=screen_share"];
+    screen_page -> audio_hook;
+    screen_page -> screen_hook;
+    audio_page -> ws_hook [label="mode=audio_gen"];
+    tools_page -> ws_hook [label="mode=tools"];
+
+    // ── Edges: Pages → Components ──
+    chat_page -> statusbar;
+    screen_page -> statusbar;
+    audio_page -> statusbar;
+    tools_page -> statusbar;
+
+    // ── Edges: Hooks → Browser APIs ──
+    ws_hook -> web_audio [label="playback"];
+    audio_hook -> media_stream [label="getUserMedia"];
+    screen_hook -> media_stream [label="getDisplayMedia"];
+    ws_hook -> session_hist [label="save on\ndisconnect"];
+    session_hist -> local_storage;
+    sidebar -> session_hist [label="poll every 3s"];
+
+    // ── WebSocket Connection ──
+    ws_hook -> ws_server [label="WebSocket\nws://localhost:9084", style=bold, color="#E74C3C", penwidth=2];
+
+    // ── Backend Routing ──
+    ws_server -> chat_handler [label="mode=chat"];
+    ws_server -> screen_handler [label="mode=screen_share"];
+    ws_server -> audio_handler [label="mode=audio_gen"];
+    ws_server -> tool_handler [label="mode=tools"];
+
+    // ── Handlers → Config ──
+    chat_handler -> config [style=dashed];
+    screen_handler -> config [style=dashed];
+    audio_handler -> config [style=dashed];
+    tool_handler -> config [style=dashed];
+    config -> logger_be [style=dashed];
+    logger_be -> log_file [style=dashed];
+    screen_handler -> session_json [label="load/save\nhandles"];
+
+    // ── Handlers → Gemini ──
+    chat_handler -> gemini_chat [label="generate_content_stream", color="#1ABC9C", penwidth=1.5];
+    screen_handler -> gemini_live [label="aio.live.connect\n(audio+video+text)", color="#1ABC9C", penwidth=1.5];
+    audio_handler -> gemini_live [label="aio.live.connect\n(TTS)", color="#1ABC9C", penwidth=1.5];
+    tool_handler -> gemini_chat [label="generate_content\n+ GoogleSearch", color="#1ABC9C", penwidth=1.5];
+    tool_handler -> google_search [style=dashed, color="#1ABC9C"];
+}
